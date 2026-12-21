@@ -243,7 +243,7 @@ button.chip { cursor: pointer; font: inherit; font-size: .92rem; }
 
 /* ---------- 3D pouch shelf (makhana) ---------- */
 .xp-shelf { overflow: hidden; background: radial-gradient(ellipse at 50% 70%, rgba(233, 180, 74, .18), transparent 60%); }
-.c3d { --w: 190px; --r: 420px; --r: calc(var(--w) / 2 / tan(180deg / var(--n)) + 40px); position: relative; height: 340px; perspective: 1300px; perspective-origin: 50% 30%; touch-action: pan-y; user-select: none; }
+.c3d { --w: 190px; --r: 420px; --r: calc(var(--w) / 2 / tan(180deg / var(--n)) + 70px); position: relative; height: 340px; perspective: 1300px; perspective-origin: 50% 30%; touch-action: pan-y; user-select: none; }
 .c3d-ring { position: absolute; left: 50%; top: 10px; width: var(--w); height: 270px; margin-left: calc(var(--w) / -2); transform-style: preserve-3d;
   transform: translateZ(calc(var(--r) * -1)) rotateY(calc(var(--turn, 0) * -360deg / var(--n))); transition: transform .9s cubic-bezier(.3, 1.15, .4, 1); }
 .c3d-item { position: absolute; inset: 0; border: 0; padding: 10px; border-radius: 20px; background: #fff; box-shadow: 0 18px 40px rgba(60, 35, 10, .22); cursor: pointer;

@@ -47,6 +47,28 @@ function bindScrollButtons(root) {
   }));
 }
 
+// Real pouch photos on a CSS 3D ring. Bound by carousel3d().
+function shelfSection(shelf, eyebrow, title) {
+  if (shelf.length < 3) return '';
+  return `
+  <section class="section xp-shelf" aria-roledescription="carousel" aria-label="${esc(eyebrow)}">
+    <div class="wrap">
+      <div class="section-head"><div class="eyebrow">${eyebrow}</div><h2>${title}</h2><p>Drag, swipe or use the arrows. Tap the pouch in front to taste it above.</p></div>
+      <div class="c3d" data-c3d style="--n:${shelf.length}">
+        <div class="c3d-ring" data-ring>
+          ${shelf.map((p, i) => `<button type="button" class="c3d-item" data-i="${i}" data-slug="${esc(p.slug)}" style="--i:${i}" aria-label="${esc(p.name)}" tabindex="-1"><img src="${esc(p.image)}" alt="" loading="lazy" draggable="false"></button>`).join('')}
+        </div>
+        <span class="c3d-floor" aria-hidden="true"></span>
+      </div>
+      <div class="c3d-bar">
+        <button type="button" class="c3d-nav" data-c3d-prev aria-label="Previous pouch">${arrow}</button>
+        <div class="c3d-caption" aria-live="polite" data-c3d-cap></div>
+        <button type="button" class="c3d-nav" data-c3d-next aria-label="Next pouch">${arrow}</button>
+      </div>
+    </div>
+  </section>`;
+}
+
 // ---------------------------------------------------------------- flavour explorer
 function explorer({ id, items, groups, thumb, big, title, eyebrow, lede }) {
   const withGroup = items.filter((p) => p.group);
@@ -122,6 +144,7 @@ function explorer({ id, items, groups, thumb, big, title, eyebrow, lede }) {
 // ---------------------------------------------------------------- cookies
 export function cookiesExperience(items) {
   const flavours = items.filter((p) => p.art?.flavor);
+  const shelf = items.filter((p) => p.image && p.group);
   const floaters = ['dark-choc', 'oats-almond', 'ragi-jaggery', 'choco-chip', 'double-choc', 'peanut-jaggery'];
   const spots = [[6, 18, 0.9, 0], [88, 12, 0.7, 2], [80, 70, 1.1, 4], [2, 72, 0.75, 1], [46, 86, 0.6, 3], [60, 6, 0.55, 5]];
   const ex = explorer({
@@ -178,6 +201,8 @@ export function cookiesExperience(items) {
 
   ${ex.html}
 
+  ${shelfSection(shelf, 'Fresh off the shelf', 'Spin the shelf, <span class="underline-swash">grab a pouch</span>')}
+
   <section class="section xp-compare">
     <div class="wrap">
       <div class="section-head"><div class="eyebrow">Chocolate, the honest way</div><h2>What we leave out, and what we put in</h2><p>Many mass-market cookies are built on maida, sugar and palm oil. Ours aren't. Here's the swap list.</p></div>
@@ -200,6 +225,7 @@ export function cookiesExperience(items) {
       root.querySelector('.tap-hint').textContent = on ? 'Melty, right? Tap to fix it' : 'Go on, break it';
     });
     ex.bind(root, ctx);
+    carousel3d(root, shelf, ctx);
   };
   return { html, bind };
 }
@@ -266,23 +292,7 @@ export function makhanaExperience(items) {
 
   ${ex.html}
 
-  ${shelf.length > 2 ? `
-  <section class="section xp-shelf" aria-roledescription="carousel" aria-label="The makhana range">
-    <div class="wrap">
-      <div class="section-head"><div class="eyebrow">The whole shelf</div><h2>Spin the range, <span class="underline-swash">find your pouch</span></h2><p>Drag, swipe or use the arrows. Tap the pouch in front to taste it above.</p></div>
-      <div class="c3d" data-c3d style="--n:${shelf.length}">
-        <div class="c3d-ring" data-ring>
-          ${shelf.map((p, i) => `<button type="button" class="c3d-item" data-i="${i}" data-slug="${esc(p.slug)}" style="--i:${i}" aria-label="${esc(p.name)}" tabindex="-1"><img src="${esc(p.image)}" alt="" loading="lazy" draggable="false"></button>`).join('')}
-        </div>
-        <span class="c3d-floor" aria-hidden="true"></span>
-      </div>
-      <div class="c3d-bar">
-        <button type="button" class="c3d-nav" data-c3d-prev aria-label="Previous pouch">${arrow}</button>
-        <div class="c3d-caption" aria-live="polite" data-c3d-cap></div>
-        <button type="button" class="c3d-nav" data-c3d-next aria-label="Next pouch">${arrow}</button>
-      </div>
-    </div>
-  </section>` : ''}
+  ${shelfSection(shelf, 'The whole shelf', 'Spin the range, <span class="underline-swash">find your pouch</span>')}
 
   <section class="section xp-journey" id="xpJourney">
     <div class="wrap">
