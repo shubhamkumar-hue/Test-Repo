@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en-IN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Admin | Khet se Kitchen Tak</title>
+  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/admin.css">
+</head>
+<body class="admin">
+  <header class="admin-top">
+    <a href="./" class="logo"><span class="logo-text">Khet se Kitchen Tak</span></a><span class="pill mustard">Admin</span>
+    <nav class="admin-tabs" id="tabs" hidden>
+      <button data-tab="overview" class="active">Overview</button>
+      <button data-tab="orders">Orders</button>
+      <button data-tab="products">Products &amp; stock</button>
+      <button data-tab="customers">Customers</button>
+      <button data-tab="batches">Batches</button>
+    </nav>
+    <button class="btn btn-ghost btn-sm" id="logout" hidden>Log out</button>
+  </header>
+  <main class="admin-main" id="view"></main>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="js/admin.js"></script>
+</body>
+</html>
