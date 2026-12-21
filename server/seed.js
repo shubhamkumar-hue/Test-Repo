@@ -6,7 +6,7 @@ import { pathToFileURL } from 'node:url';
 
 // Brings an existing database up to date with shared/catalog.js without touching anything
 // the admin manages: new segments, products, variants, batches and coupons are added, and
-// each existing product's display data (art, flavours, highlights...) is refreshed.
+// each existing product's display data (photo, art, flavours, highlights...) is refreshed.
 // Prices, MRP, stock and the active flag of existing items are left alone.
 function syncCatalog() {
   tx(() => {
@@ -15,13 +15,13 @@ function syncCatalog() {
     const find = db.prepare('SELECT id FROM products WHERE slug = ?');
     const ins = db.prepare(`INSERT INTO products (slug, segment_id, name, short, description, data, image, rating, reviews, trace_code, sort)
       VALUES (?,?,?,?,?,?,?,?,?,?,?)`);
-    const upd = db.prepare('UPDATE products SET data = ? WHERE id = ?');
+    const upd = db.prepare('UPDATE products SET data = ?, image = ? WHERE id = ?');
     const vari = db.prepare('INSERT OR IGNORE INTO variants (sku, product_id, label, price, mrp, stock, sort) VALUES (?,?,?,?,?,?,?)');
     PRODUCTS.forEach((p, i) => {
       const { slug, segment, name, short, description, image, rating, reviews, traceCode, variants, ...rest } = p;
       const row = find.get(slug);
       const id = row ? row.id : ins.run(slug, segment, name, short, description, JSON.stringify(rest), image || null, rating || 0, reviews || 0, traceCode || null, i).lastInsertRowid;
-      if (row) upd.run(JSON.stringify(rest), id);
+      if (row) upd.run(JSON.stringify(rest), image || null, id);
       variants.forEach((v, j) => vari.run(v.sku, id, v.label, v.price, v.mrp, v.stock, j));
     });
     const bat = db.prepare('INSERT OR IGNORE INTO batches (code, data) VALUES (?, ?)');

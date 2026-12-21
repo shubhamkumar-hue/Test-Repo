@@ -6,7 +6,9 @@ import { meter, parallax, reducedMotion } from './fx.js';
 
 const arrow = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
 const tick = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg>';
-const cross = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+// Real product photo when there is one, otherwise the drawn illustration.
+const photoOr = (p, drawn) => (p.image ? `<img class="fd-photo" src="${esc(p.image)}" alt="${esc(p.name)}" loading="lazy">` : drawn());
+const cross ='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>';
 
 // Scroll buttons instead of #anchors, because the hash drives the router.
 function bindScrollButtons(root) {
@@ -65,7 +67,7 @@ function explorer({ id, items, groups, thumb, big, title, eyebrow, lede }) {
       box.querySelector('[data-fd-add]')?.addEventListener('click', () => {
         const sel = box.querySelector('[data-fd-variant]');
         const v = sel ? p.variants.find((x) => x.sku === sel.value) : p.variants.find((x) => x.stock > 0) || p.variants[0];
-        ctx.add(p, v, box.querySelector('.fd-visual svg'));
+        ctx.add(p, v, box.querySelector('.fd-visual > img, .fd-visual > svg'));
       });
     };
     sec.querySelectorAll('.flavour-pick').forEach((b) => b.addEventListener('click', () => show(b.dataset.slug)));
@@ -96,7 +98,7 @@ export function cookiesExperience(items) {
     items,
     groups: [['chocolate', 'Chocolate'], ['classic', 'Classic'], ['savoury', 'Savoury']],
     thumb: (p) => cookieSVG(p.art.flavor, { seed: p.slug }),
-    big: (p) => cookieSVG(p.art.flavor, { seed: p.slug, cls: 'spin-slow', label: p.name }),
+    big: (p) => photoOr(p, () => cookieSVG(p.art.flavor, { seed: p.slug, cls: 'spin-slow', label: p.name })),
     eyebrow: 'Pick a flavour',
     title: `${flavours.length} cookies, <span class="underline-swash">not a gram of maida</span>`,
     lede: 'Tap a cookie to see how sweet, crunchy and chocolatey it is, and what we swapped in to make it better for you.',
@@ -179,7 +181,7 @@ export function makhanaExperience(items) {
     items,
     groups: [['roasted', 'Roasted & spiced'], ['sweet', 'Sweet'], ['raw', 'Raw makhana'], ['box', 'Boxes']],
     thumb: (p) => (p.art?.flavor ? makhanaSVG(p.art.flavor, { seed: 3 }) : productArt(p, { size: 'sm' })),
-    big: (p) => (p.art?.flavor ? bowlSVG(p.art.flavor, { seed: p.slug, label: p.name }) : productArt(p, { size: 'lg' })),
+    big: (p) => photoOr(p, () => (p.art?.flavor ? bowlSVG(p.art.flavor, { seed: p.slug, label: p.name }) : productArt(p, { size: 'lg' }))),
     eyebrow: 'Choose your crunch',
     title: `${flavoured.length} ways to <span class="underline-swash">pop</span> a fox nut`,
     lede: 'From plain 6-suta phool makhana to fiery peri peri. See how spicy, tangy or sweet each one is before you add it.',
@@ -220,8 +222,8 @@ export function makhanaExperience(items) {
         </div>
       </div>
       <div class="xp-visual">
-        <div class="bowl-stage">
-          ${bowlSVG('peri-peri', { seed: 'hero', label: 'A bowl of roasted peri peri makhana' })}
+        <div class="bowl-stage photo-stage">
+          <img class="hero-photo" src="img/products/makhana-lightly-salted.jpg" alt="Roasted and lightly salted makhana pouch with a wooden bowl of makhana" width="1199" height="1312">
           ${[0, 1, 2, 3, 4].map((i) => `<span class="pop-piece" style="--x:${18 + i * 16}%;--d:${i * 0.55}s;--h:${120 + (i % 3) * 40}px;--r:${(i % 2 ? 1 : -1) * (120 + i * 40)}deg">${makhanaSVG(['peri-peri', 'raw', 'pudina', 'salt-pepper', 'gud-caramel'][i], { seed: i })}</span>`).join('')}
         </div>
       </div>

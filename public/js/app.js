@@ -287,7 +287,7 @@ async function viewHome() {
         <a class="btn btn-primary" href="#/shop/mom-son">Shop Mom &amp; Son ${ic.arrow}</a>
       </div>
       <div class="momson-art">
-        ${kids.map((p) => `<a class="tile" href="#/p/${esc(p.slug)}">${productArt(p)}<span>${esc(p.name)}</span></a>`).join('')}
+        ${kids.map((p) => `<a class="tile" href="#/p/${esc(p.slug)}">${media(p)}<span>${esc(p.name)}</span></a>`).join('')}
       </div>
     </div>
   </section>

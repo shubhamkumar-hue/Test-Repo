@@ -101,6 +101,15 @@ button.chip { cursor: pointer; font: inherit; font-size: .92rem; }
   90%, 100% { transform: translateY(50px) scale(.7); opacity: 0; }
 }
 
+/* makhana hero with the real pouch photo: pieces pop out of the bowl in the photo */
+.photo-stage { padding-top: 40px; width: min(420px, 80vw); }
+.hero-photo { position: relative; z-index: 2; width: 100%; height: auto; border-radius: 22px; box-shadow: 0 40px 60px -20px rgba(0, 0, 0, .6); border: 6px solid rgba(255, 255, 255, .9); rotate: 2deg; animation: photoFloat 8s ease-in-out infinite; }
+@keyframes photoFloat { 0%, 100% { translate: 0 0; } 50% { translate: 0 -10px; } }
+.photo-stage .pop-piece { z-index: 3; top: 72%; left: calc(52% + (var(--x) - 18%) * .5); width: 44px; }
+
+/* product photos in the explorer */
+.fd-visual > img.fd-photo { position: relative; z-index: 1; width: 100%; max-width: 360px; max-height: 400px; object-fit: contain; border-radius: 18px; box-shadow: var(--shadow-lg); }
+
 /* ---------- flavour explorer ---------- */
 .xp-chips { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin: -16px 0 30px; }
 .xp-chips .chip small { opacity: .6; font-weight: 700; }
@@ -200,6 +209,10 @@ button.chip { cursor: pointer; font: inherit; font-size: .92rem; }
 .art-thumbs svg { height: 62px; width: auto; }
 .pdp-main svg.closeup { width: 86%; height: auto; }
 .pdp-main.is-close svg { animation: popIn .5s cubic-bezier(.3, 1.4, .5, 1); }
+
+/* home Mom & Son tiles with photos */
+.momson-art .tile img { height: 170px; width: auto; max-width: 100%; object-fit: contain; border-radius: 12px; }
+@media (max-width: 560px) { .momson-art .tile img { height: 120px; } }
 
 /* ---------- recently viewed ---------- */
 .recent-wrap { padding-bottom: 72px; }
