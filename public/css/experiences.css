@@ -225,6 +225,41 @@ button.chip { cursor: pointer; font: inherit; font-size: .92rem; }
 .recent-name { font-size: .82rem; font-weight: 600; line-height: 1.25; color: var(--ink); }
 .recent-price { font-weight: 700; color: var(--leaf); font-size: .9rem; }
 
+/* ---------- ingredients fly in around the flavour ---------- */
+.fd-visual { perspective: 900px; min-height: 320px; }
+.fd-visual > img.fd-photo, .fd-visual > svg { transform: rotateY(calc(var(--px, 0) * 12deg)) rotateX(calc(var(--py, 0) * -9deg)); transition: transform .35s ease-out; will-change: transform; }
+.ing-orbit { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.ing { position: absolute; left: var(--l); top: var(--t); width: calc(62px * var(--z)); display: grid; justify-items: center; gap: 2px;
+  translate: calc(var(--px, 0) * 26px * var(--z)) calc(var(--py, 0) * 20px * var(--z)); transition: translate .35s ease-out;
+  animation: ingIn .9s cubic-bezier(.25, 1.35, .45, 1) both; animation-delay: calc(var(--k) * .12s + .15s);
+  filter: drop-shadow(0 8px 8px rgba(40, 20, 5, .28)); }
+.ing svg { width: 100%; height: auto; animation: ingBob 4.2s ease-in-out infinite; animation-delay: calc(var(--k) * -.7s); }
+.ing b { font-size: .7rem; font-weight: 700; white-space: nowrap; background: rgba(255, 255, 255, .94); color: var(--ink); padding: 3px 9px; border-radius: 99px; box-shadow: 0 3px 10px rgba(0, 0, 0, .12); animation: fadeIn .4s ease both; animation-delay: calc(var(--k) * .12s + .8s); }
+@keyframes ingIn { from { opacity: 0; transform: translate(var(--fx), var(--fy)) rotate(-160deg) scale(.3); } 70% { opacity: 1; } to { opacity: 1; transform: none; } }
+@keyframes ingBob { 0%, 100% { transform: translateY(0) rotate(-4deg); } 50% { transform: translateY(-9px) rotate(5deg); } }
+.dust-fall { position: absolute; inset: 0 12%; z-index: 2; pointer-events: none; overflow: hidden; }
+.dust-fall i { position: absolute; left: var(--x); top: -6px; width: calc(5px * var(--s)); height: calc(5px * var(--s)); border-radius: 40%; background: var(--dust); opacity: 0; animation: dustFall 2.8s linear infinite; animation-delay: var(--d); }
+@keyframes dustFall { 0% { opacity: 0; transform: translateY(0) rotate(0); } 15% { opacity: .85; } 80% { opacity: .7; } 100% { opacity: 0; transform: translateY(300px) rotate(240deg); } }
+
+/* ---------- 3D pouch shelf (makhana) ---------- */
+.xp-shelf { overflow: hidden; background: radial-gradient(ellipse at 50% 70%, rgba(233, 180, 74, .18), transparent 60%); }
+.c3d { --w: 190px; --r: 420px; --r: calc(var(--w) / 2 / tan(180deg / var(--n)) + 40px); position: relative; height: 340px; perspective: 1300px; perspective-origin: 50% 30%; touch-action: pan-y; user-select: none; }
+.c3d-ring { position: absolute; left: 50%; top: 10px; width: var(--w); height: 270px; margin-left: calc(var(--w) / -2); transform-style: preserve-3d;
+  transform: translateZ(calc(var(--r) * -1)) rotateY(calc(var(--turn, 0) * -360deg / var(--n))); transition: transform .9s cubic-bezier(.3, 1.15, .4, 1); }
+.c3d-item { position: absolute; inset: 0; border: 0; padding: 10px; border-radius: 20px; background: #fff; box-shadow: 0 18px 40px rgba(60, 35, 10, .22); cursor: pointer;
+  transform: rotateY(calc(var(--i) * 360deg / var(--n))) translateZ(var(--r)); opacity: .55; filter: saturate(.7) brightness(.92); transition: opacity .6s, filter .6s, box-shadow .6s; }
+.c3d-item img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+.c3d-item.front { opacity: 1; filter: none; box-shadow: 0 26px 50px rgba(60, 35, 10, .32), 0 0 0 3px var(--mustard); }
+.c3d-item:focus-visible { outline: 3px solid var(--leaf); outline-offset: 4px; }
+.c3d-floor { position: absolute; left: 50%; bottom: 0; width: min(640px, 90%); height: 46px; translate: -50% 0; border-radius: 50%; background: radial-gradient(ellipse, rgba(60, 35, 10, .22), transparent 70%); }
+.c3d-bar { display: flex; align-items: center; justify-content: center; gap: 18px; margin-top: 18px; }
+.c3d-nav { width: 46px; height: 46px; border-radius: 50%; border: 0; background: var(--ink); color: #fff; display: grid; place-items: center; cursor: pointer; transition: transform .2s; }
+.c3d-nav:hover { transform: scale(1.08); }
+.c3d-nav[data-c3d-prev] svg { rotate: 180deg; }
+.c3d-caption { min-width: 230px; text-align: center; display: grid; gap: 2px; }
+.c3d-caption b { font-size: 1.05rem; }
+.c3d-caption span { color: var(--muted, #6b6b6b); font-size: .9rem; }
+
 /* ---------- responsive ---------- */
 @media (max-width: 900px) {
   .xp-hero-grid { grid-template-columns: 1fr; padding-top: 80px; min-height: 0; gap: 24px; }
@@ -242,6 +277,12 @@ button.chip { cursor: pointer; font: inherit; font-size: .92rem; }
   .cult-step::after { left: 20px; top: 24px; }
   .cult-step:nth-of-type(even) .cult-art { order: 0; }
   .quality-grid { grid-template-columns: 1fr; }
+  .ing { width: calc(44px * var(--z)); }
+  .ing b { font-size: .62rem; padding: 2px 7px; }
+  .fd-visual { margin: 0 34px; }
+  .c3d { --w: 130px; height: 250px; }
+  .c3d-ring { height: 190px; }
+  .c3d-caption { min-width: 0; flex: 1; }
 }
 
 /* ---------- reduced motion ---------- */
@@ -250,4 +291,8 @@ button.chip { cursor: pointer; font: inherit; font-size: .92rem; }
   .pop-piece, .cocoa-dust, .choc-drip .drop { display: none; }
   .rv:not(.rv-in) { opacity: 1; transform: none; }
   .break-cookie { translate: none; }
+  .ing, .ing svg, .ing b { animation: none !important; translate: none; }
+  .dust-fall { display: none; }
+  .c3d-ring { transition: none; }
+  .fd-visual > img.fd-photo, .fd-visual > svg { transform: none; }
 }

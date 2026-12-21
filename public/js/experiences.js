@@ -1,7 +1,37 @@
 // Themed landing experiences for the Cookies and Makhana shops.
 // Each experience returns { html, bind(root, ctx) }; ctx supplies add-to-basket and price formatting.
 import { productArt, esc } from './art.js';
-import { cookieSVG, makhanaSVG, bowlSVG, chocolateDrip, pondScene, cultivationArt } from './foodart.js';
+import { cookieSVG, makhanaSVG, bowlSVG, chocolateDrip, pondScene, cultivationArt, ingredientSVG } from './foodart.js';
+
+// What goes into each flavour: [drawing, label, colour]. An empty label draws an extra piece without a tag.
+const ING = {
+  'peri-peri': { dust: '#D2401F', items: [['chilli', 'Red chilli'], ['garlic', 'Garlic'], ['spice', 'Peri peri masala', '#D2401F'], ['lime', 'Amchur tang'], ['salt', 'Salt'], ['chilli', '']] },
+  pudina: { dust: '#4E8B3A', items: [['mint', 'Fresh pudina'], ['salt', 'Kala namak'], ['cumin', 'Roasted jeera'], ['lime', 'Amchur'], ['mint', '']] },
+  'gud-caramel': { dust: '#B8742F', items: [['jaggery', 'Organic gud'], ['drop', 'Desi ghee'], ['cardamom', 'Elaichi'], ['jaggery', ''], ['cardamom', '']] },
+  tandoori: { dust: '#B8361C', items: [['chilli', 'Kashmiri chilli'], ['herb', 'Kasuri methi'], ['ginger', 'Ginger'], ['garlic', 'Garlic'], ['spice', 'Tandoori masala', '#B8361C']] },
+  'cheese-herbs': { dust: '#E9B44A', items: [['cheese', 'Real cheddar'], ['herb', 'Oregano'], ['basil', 'Basil'], ['pepper', 'Black pepper'], ['cheese', '']] },
+  'salt-pepper': { dust: '#3A3330', items: [['salt', 'Himalayan pink salt'], ['pepper', 'Black pepper'], ['drop', 'Groundnut oil']] },
+  'ragi-jaggery': { dust: '#7A4E2D', items: [['grain', 'Ragi', '#8A4A2E'], ['jaggery', 'Jaggery'], ['drop', 'Desi ghee'], ['cardamom', 'Elaichi']] },
+  'oats-almond': { dust: '#C9A56A', items: [['oat', 'Rolled oats'], ['almond', 'Almonds'], ['drop', 'Honey'], ['jaggery', 'Jaggery']] },
+  'atta-ajwain': { dust: '#8A6A3E', items: [['grain', 'Whole wheat atta', '#D9B271'], ['cumin', 'Ajwain'], ['pepper', 'Kalonji'], ['drop', 'Mustard oil']] },
+  'dark-choc': { dust: '#3A1D0F', items: [['choc', '55% dark chocolate'], ['grain', 'Jowar & bajra', '#C9A87A'], ['spice', 'Cocoa', '#4A2A1B'], ['salt', 'Sea salt']] },
+  'choco-chip': { dust: '#3A1D0F', items: [['choc', 'Dark choc chips'], ['grain', 'Jowar', '#E2C48E'], ['jaggery', 'Jaggery'], ['drop', 'Desi ghee']] },
+  'double-choc': { dust: '#2B150B', items: [['choc', 'Dark chocolate'], ['spice', 'Pure cocoa', '#3A1D0F'], ['grain', 'Ragi', '#8A4A2E'], ['salt', 'Sea salt'], ['choc', '']] },
+  'peanut-jaggery': { dust: '#9A6E38', items: [['peanut', 'Our groundnuts'], ['jaggery', 'Jaggery'], ['grain', 'Whole wheat', '#D9B271'], ['salt', 'Rock salt']] },
+};
+// Where ingredients settle around the visual: left %, top %, depth.
+const SLOTS = [[-8, 6, 1.25], [82, 0, 0.8], [90, 44, 1.3], [-10, 50, 0.95], [36, -10, 0.7], [78, 82, 1.1], [0, 84, 1]];
+
+function ingredientsFx(p) {
+  const f = ING[p.art?.flavor];
+  if (!f) return '';
+  const items = f.items.slice(0, SLOTS.length).map(([kind, label, col], i) => {
+    const [l, t, z] = SLOTS[i];
+    return `<span class="ing" style="--l:${l}%;--t:${t}%;--z:${z};--k:${i};--fx:${l < 40 ? -180 : 180}px;--fy:${t < 40 ? -140 : 140}px">${ingredientSVG(kind, col)}${label ? `<b>${esc(label)}</b>` : ''}</span>`;
+  }).join('');
+  const dust = Array.from({ length: 14 }, (_, i) => `<i style="--x:${12 + ((i * 37) % 76)}%;--d:${((i * 0.37) % 2.4).toFixed(2)}s;--s:${0.6 + (i % 3) * 0.35}"></i>`).join('');
+  return `<div class="ing-orbit" aria-hidden="true">${items}</div><div class="dust-fall" aria-hidden="true" style="--dust:${f.dust}">${dust}</div>`;
+}
 import { meter, parallax, reducedMotion } from './fx.js';
 
 const arrow = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
@@ -38,7 +68,7 @@ function explorer({ id, items, groups, thumb, big, title, eyebrow, lede }) {
     const v = p.variants.find((x) => x.stock > 0) || p.variants[0];
     const groupName = (groups.find(([g]) => g === p.group) || [, ''])[1];
     return `
-      <div class="fd-visual">${big(p)}<span class="fd-glow"></span></div>
+      <div class="fd-visual">${big(p)}${ingredientsFx(p)}<span class="fd-glow"></span></div>
       <div class="fd-info">
         <div class="card-seg">${esc(groupName)}</div>
         <h3>${esc(p.name)}</h3>
@@ -63,6 +93,7 @@ function explorer({ id, items, groups, thumb, big, title, eyebrow, lede }) {
       const p = withGroup.find((x) => x.slug === slug);
       box.innerHTML = detail(p, ctx);
       box.classList.remove('swap'); void box.offsetWidth; box.classList.add('swap');
+      parallax(box.querySelector('.fd-visual')); // 3D tilt + ingredient depth follow the pointer
       sec.querySelectorAll('.flavour-pick').forEach((b) => { const on = b.dataset.slug === slug; b.classList.toggle('active', on); b.setAttribute('aria-pressed', on); });
       box.querySelector('[data-fd-add]')?.addEventListener('click', () => {
         const sel = box.querySelector('[data-fd-variant]');
@@ -196,6 +227,9 @@ export function makhanaExperience(items) {
     ['pack', 'Sorted, roasted, sealed', 'In our kitchen we hand-sort out unpopped and dark pieces, slow-roast in our own cold-pressed oil with real spices, and seal the pouch so it stays crisp.'],
   ];
 
+  // Real pouch photos for the 3D shelf, flavoured ones first.
+  const shelf = items.filter((p) => p.image && p.group && p.group !== 'box').sort((x, y) => (y.art?.flavor ? 1 : 0) - (x.art?.flavor ? 1 : 0));
+
   const grades = [
     ['4', 0.62, '4 suta', 'Smaller and denser. Fine for kheer, namkeen and curries.'],
     ['5', 0.8, '5 suta', 'The everyday grade most shops sell.'],
@@ -231,6 +265,24 @@ export function makhanaExperience(items) {
   </section>
 
   ${ex.html}
+
+  ${shelf.length > 2 ? `
+  <section class="section xp-shelf" aria-roledescription="carousel" aria-label="The makhana range">
+    <div class="wrap">
+      <div class="section-head"><div class="eyebrow">The whole shelf</div><h2>Spin the range, <span class="underline-swash">find your pouch</span></h2><p>Drag, swipe or use the arrows. Tap the pouch in front to taste it above.</p></div>
+      <div class="c3d" data-c3d style="--n:${shelf.length}">
+        <div class="c3d-ring" data-ring>
+          ${shelf.map((p, i) => `<button type="button" class="c3d-item" data-i="${i}" data-slug="${esc(p.slug)}" style="--i:${i}" aria-label="${esc(p.name)}" tabindex="-1"><img src="${esc(p.image)}" alt="" loading="lazy" draggable="false"></button>`).join('')}
+        </div>
+        <span class="c3d-floor" aria-hidden="true"></span>
+      </div>
+      <div class="c3d-bar">
+        <button type="button" class="c3d-nav" data-c3d-prev aria-label="Previous pouch">${arrow}</button>
+        <div class="c3d-caption" aria-live="polite" data-c3d-cap></div>
+        <button type="button" class="c3d-nav" data-c3d-next aria-label="Next pouch">${arrow}</button>
+      </div>
+    </div>
+  </section>` : ''}
 
   <section class="section xp-journey" id="xpJourney">
     <div class="wrap">
@@ -295,6 +347,54 @@ export function makhanaExperience(items) {
     const onScroll = () => { if (!document.body.contains(fill)) { window.removeEventListener('scroll', onScroll); return; } requestAnimationFrame(update); };
     window.addEventListener('scroll', onScroll, { passive: true });
     ex.bind(root, ctx);
+    carousel3d(root, shelf, ctx);
   };
   return { html, bind };
+}
+
+// CSS 3D ring of pouches. JS only turns the ring and keeps the caption in step.
+function carousel3d(root, shelf, ctx) {
+  const stage = root.querySelector('[data-c3d]');
+  if (!stage) return;
+  const ring = stage.querySelector('[data-ring]');
+  const cap = root.querySelector('[data-c3d-cap]');
+  const els = [...ring.children];
+  const n = shelf.length;
+  let at = 0;
+  let timer = null;
+  const go = (i) => {
+    at = ((i % n) + n) % n;
+    ring.style.setProperty('--turn', i);
+    els.forEach((el, k) => { const on = k === at; el.classList.toggle('front', on); el.tabIndex = on ? 0 : -1; });
+    const p = shelf[at];
+    const v = p.variants.find((x) => x.stock > 0) || p.variants[0];
+    cap.innerHTML = `<b>${esc(p.name)}</b><span>${esc(v.label)} · ${ctx.inr(v.price)}</span><a class="link" href="#/p/${esc(p.slug)}">Details</a>`;
+  };
+  let turn = 0; // unbounded, so the ring always spins the short way round
+  const step = (d) => { turn += d; go(turn); };
+  const stop = () => { clearInterval(timer); timer = null; };
+  const play = () => {
+    stop();
+    if (reducedMotion()) return;
+    timer = setInterval(() => { if (!document.body.contains(stage)) return stop(); if (!document.hidden) step(1); }, 3200);
+  };
+  root.querySelector('[data-c3d-prev]').addEventListener('click', () => { step(-1); play(); });
+  root.querySelector('[data-c3d-next]').addEventListener('click', () => { step(1); play(); });
+  els.forEach((el, k) => el.addEventListener('click', () => {
+    if (dragged) { dragged = false; return; }
+    if (k !== at) { const diff = ((k - at + n + n / 2) % n) - n / 2; step(Math.round(diff)); play(); return; }
+    const pick = root.querySelector(`.flavour-pick[data-slug="${CSS.escape(shelf[k].slug)}"]`);
+    if (pick) { pick.hidden = false; pick.click(); pick.closest('section')?.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' }); }
+    else location.hash = `#/p/${shelf[k].slug}`;
+  }));
+  stage.addEventListener('pointerenter', stop);
+  stage.addEventListener('pointerleave', play);
+  // swipe / drag
+  let x0 = null;
+  let dragged = false;
+  stage.addEventListener('pointerdown', (e) => { x0 = e.clientX; dragged = false; });
+  stage.addEventListener('pointerup', (e) => { if (x0 === null) return; const dx = e.clientX - x0; x0 = null; if (Math.abs(dx) > 40) { dragged = true; step(dx < 0 ? 1 : -1); } });
+  stage.addEventListener('keydown', (e) => { if (e.key === 'ArrowRight') step(1); else if (e.key === 'ArrowLeft') step(-1); else return; e.preventDefault(); els[at].focus(); });
+  go(0);
+  play();
 }
