@@ -16,12 +16,12 @@ async function detect() {
   if (mode) return mode;
   try {
     const ctl = new AbortController();
-    const t = setTimeout(() => ctl.abort(), 2500);
+    const t = setTimeout(() => ctl.abort(), 8000);
     const r = await fetch('api/health', { signal: ctl.signal });
     clearTimeout(t);
     const j = r.ok && (await r.json());
     mode = j && j.ok ? 'server' : 'local';
-    if (j) api.paymentsMode = j.payments;
+    if (j) { api.paymentsMode = j.payments; api.emailEnabled = Boolean(j.email); }
   } catch {
     mode = 'local';
   }
@@ -112,6 +112,17 @@ const local = {
   },
   me: async () => { const u = localUser(); if (!u || !auth.token) throw new Error('Not logged in'); return { user: u }; },
   newsletter: async () => ({ ok: true, coupon: 'FIRSTHARVEST' }),
+  retryPayment: async (number) => ({ order: L.read('kskt.orders', []).find((x) => x.number === number), payment: { provider: 'demo' } }),
+  cancelOrder: async (number) => {
+    const orders = L.read('kskt.orders', []);
+    const o = orders.find((x) => x.number === number);
+    if (!o) throw new Error('Order not found');
+    o.status = 'cancelled';
+    o.history.push({ status: 'cancelled', note: 'Cancelled by customer.', at: new Date().toISOString() });
+    L.write('kskt.orders', orders);
+    return o;
+  },
+  addresses: async () => [],
 };
 
 const server = {
@@ -130,9 +141,17 @@ const server = {
   register: async (body) => { const r = await http('auth/register', { method: 'POST', body }); auth.token = r.token; return r; },
   me: () => http('auth/me'),
   newsletter: (email) => http('newsletter', { method: 'POST', body: { email } }),
+  retryPayment: (orderNumber, phone) => http('payments/retry', { method: 'POST', body: { orderNumber, phone } }),
+  cancelOrder: (number, phone) => http(`orders/${encodeURIComponent(number)}/cancel`, { method: 'POST', body: { phone } }),
+  updateProfile: (body) => http('auth/me', { method: 'PATCH', body }),
+  changePassword: async (body) => { const r = await http('auth/password', { method: 'POST', body }); auth.token = r.token; return r; },
+  forgotPassword: (email) => http('auth/forgot', { method: 'POST', body: { email } }),
+  resetPassword: async (token, password) => { const r = await http('auth/reset', { method: 'POST', body: { token, password } }); auth.token = r.token; return r; },
+  addresses: () => http('auth/addresses'),
+  deleteAddress: (id) => http(`auth/addresses/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 };
 
-export const api = new Proxy({ paymentsMode: 'demo' }, {
+export const api = new Proxy({ paymentsMode: 'demo', emailEnabled: false }, {
   get(target, prop) {
     if (prop in target) return target[prop];
     return async (...args) => {

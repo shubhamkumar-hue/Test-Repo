@@ -57,6 +57,7 @@ async function overview() {
       <div class="kpi"><small>Orders</small><b>${s.orders}</b></div>
       <div class="kpi"><small>Avg order value</small><b>${inr(s.avgOrder)}</b></div>
       <div class="kpi"><small>To fulfil</small><b>${s.pending}</b></div>
+      <div class="kpi"><small>Awaiting payment</small><b>${s.awaitingPayment ?? 0}</b></div>
       <div class="kpi"><small>Customers</small><b>${s.customers}</b></div>
       <div class="kpi"><small>Newsletter</small><b>${s.subscribers}</b></div>
     </div>
@@ -70,29 +71,65 @@ async function overview() {
     </div>`;
 }
 
-async function orders(filter = '') {
-  const list = await http(`admin/orders${filter ? `?status=${filter}` : ''}`);
+const when = (d) => new Date(/Z$|[+-]\d\d:?\d\d$/.test(String(d)) ? d : `${d}Z`).toLocaleString('en-IN');
+const PAY_CLASS = { paid: 'delivered', pending: 'placed', failed: 'cancelled', expired: 'cancelled', unpaid: 'cancelled' };
+
+async function orders(filter = '', q = '') {
+  const qs = new URLSearchParams(Object.entries({ status: filter, q }).filter(([, v]) => v));
+  const list = await http(`admin/orders?${qs}`);
   view.innerHTML = `
     <div class="filters">
       <button class="chip ${!filter ? 'active' : ''}" data-f="">All</button>
       ${STATUSES.map((s) => `<button class="chip ${filter === s ? 'active' : ''}" data-f="${s}">${s[0].toUpperCase() + s.slice(1)}</button>`).join('')}
+      <form id="orderSearch" style="margin-left:auto;display:flex;gap:6px"><input name="q" placeholder="Order no., phone or email" value="${esc(q)}" style="min-width:220px"><button class="btn btn-sm">Search</button></form>
     </div>
     <div class="scroll"><table class="table">
-      <tr><th>Order</th><th>Customer</th><th>Items</th><th>Total</th><th>Payment</th><th>Status</th></tr>
-      ${list.map((o) => `<tr>
-        <td><b>${esc(o.number)}</b><br><span class="muted">${esc(new Date(o.createdAt + 'Z').toLocaleString('en-IN'))}</span></td>
-        <td>${esc(o.address.name)}<br><span class="muted">${esc(o.phone)} · ${esc(o.address.city)} ${esc(o.address.pincode)}</span></td>
+      <tr><th>Order</th><th>Customer</th><th>Items</th><th>Total</th><th>Payment</th><th>Status &amp; shipment</th></tr>
+      ${list.map((o) => {
+        const s = o.shipment || {};
+        const off = o.status === 'cancelled' ? 'disabled' : '';
+        const last = o.history[o.history.length - 1];
+        return `<tr>
+        <td><b>${esc(o.number)}</b><br><span class="muted">${esc(when(o.createdAt))}</span></td>
+        <td>${esc(o.address.name)}<br><span class="muted">${esc(o.phone)} · ${esc(o.email)}<br>${esc(o.address.line1)}, ${esc(o.address.city)} ${esc(o.address.pincode)}</span></td>
         <td>${o.items.map((l) => `${esc(l.name)} (${esc(l.label)}) × ${l.qty}`).join('<br>')}</td>
         <td><b>${inr(o.totals.total)}</b></td>
-        <td>${o.paymentMethod === 'cod' ? 'COD' : 'Online'}<br><span class="status ${o.paymentStatus === 'paid' ? 'delivered' : ''}">${esc(o.paymentStatus)}</span></td>
-        <td><select data-order="${esc(o.number)}" ${o.status === 'cancelled' ? 'disabled' : ''}>${STATUSES.map((s) => `<option ${s === o.status ? 'selected' : ''}>${s}</option>`).join('')}</select></td>
-      </tr>`).join('') || '<tr><td colspan="6" class="muted">No orders yet.</td></tr>'}
+        <td>${o.paymentMethod === 'cod' ? 'COD' : 'Online'}<br><span class="status ${PAY_CLASS[o.paymentStatus] || ''}">${esc(o.paymentStatus)}</span></td>
+        <td data-row="${esc(o.number)}">
+          <select data-status ${off}>${STATUSES.map((x) => `<option ${x === o.status ? 'selected' : ''}>${x}</option>`).join('')}</select>
+          <details style="margin-top:6px"><summary class="muted" style="cursor:pointer">${s.awb ? `${esc(s.courier)} · ${esc(s.awb)}` : 'Add courier / AWB'}</summary>
+            <div style="display:grid;gap:4px;margin-top:6px;min-width:200px">
+              <input data-courier placeholder="Courier (e.g. Delhivery)" value="${esc(s.courier || '')}" ${off}>
+              <input data-awb placeholder="AWB / tracking number" value="${esc(s.awb || '')}" ${off}>
+              <input data-url placeholder="https:// tracking link (optional)" value="${esc(s.trackingUrl || '')}" ${off}>
+              <button class="btn btn-sm" data-ship ${off}>Save shipment</button>
+            </div>
+          </details>
+          ${last ? `<div class="muted" style="font-size:.75rem;margin-top:4px">${esc(last.note)}</div>` : ''}
+        </td>
+      </tr>`; }).join('') || '<tr><td colspan="6" class="muted">No orders found.</td></tr>'}
     </table></div>`;
-  $$('[data-f]').forEach((b) => b.onclick = () => orders(b.dataset.f));
-  $$('[data-order]').forEach((sel) => sel.onchange = async () => {
-    if (sel.value === 'cancelled' && !confirm('Cancel this order and restock its items?')) { orders(filter); return; }
-    try { await http(`admin/orders/${sel.dataset.order}`, { method: 'PATCH', body: { status: sel.value } }); toast(`Order ${sel.dataset.order} marked ${sel.value}`); orders(filter); }
+  $$('[data-f]').forEach((b) => b.onclick = () => orders(b.dataset.f, q));
+  $('#orderSearch').onsubmit = (e) => { e.preventDefault(); orders(filter, String(new FormData(e.target).get('q') || '').trim()); };
+  const save = async (cell, body) => {
+    const n = cell.dataset.row;
+    try { await http(`admin/orders/${n}`, { method: 'PATCH', body }); toast(`Order ${n} updated`); orders(filter, q); }
     catch (e) { toast(e.message); }
+  };
+  const shipment = (cell) => ({ courier: $('[data-courier]', cell).value, awb: $('[data-awb]', cell).value, trackingUrl: $('[data-url]', cell).value });
+  $$('[data-row]').forEach((cell) => {
+    const sel = $('[data-status]', cell);
+    sel.onchange = () => {
+      if (sel.value === 'cancelled' && !confirm('Cancel this order and put its items back in stock?')) { orders(filter, q); return; }
+      if (sel.value === 'shipped' && !$('[data-awb]', cell).value.trim()) {
+        $('details', cell).open = true;
+        $('[data-courier]', cell).focus();
+        toast('Add the courier and AWB number, then press Save shipment.');
+        return;
+      }
+      save(cell, { status: sel.value, shipment: shipment(cell) });
+    };
+    $('[data-ship]', cell).onclick = () => save(cell, { status: sel.value, shipment: shipment(cell) });
   });
 }
 
@@ -125,7 +162,7 @@ async function products() {
 async function customers() {
   const list = await http('admin/customers');
   view.innerHTML = `<table class="table"><tr><th>Name</th><th>Email</th><th>Phone</th><th>Orders</th><th>Joined</th></tr>
-    ${list.map((c) => `<tr><td>${esc(c.name)}</td><td>${esc(c.email)}</td><td>${esc(c.phone || '')}</td><td>${c.orders}</td><td>${esc(new Date(c.created_at + 'Z').toLocaleDateString('en-IN'))}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">No customers yet.</td></tr>'}
+    ${list.map((c) => `<tr><td>${esc(c.name)}</td><td>${esc(c.email)}</td><td>${esc(c.phone || '')}</td><td>${c.orders}</td><td>${esc(new Date(c.created_at).toLocaleDateString('en-IN'))}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">No customers yet.</td></tr>'}
   </table>`;
 }
 

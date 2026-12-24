@@ -4,7 +4,9 @@
   "private": true,
   "description": "D2C storefront and backend for Khet se Kitchen Tak: cold-pressed oils, makhana, cookies and the Mom & Son range.",
   "type": "module",
-  "engines": { "node": ">=22.13" },
+  "engines": {
+    "node": ">=22.13"
+  },
   "scripts": {
     "start": "node --disable-warning=ExperimentalWarning server/index.js",
     "dev": "node --disable-warning=ExperimentalWarning --watch server/index.js",
@@ -13,9 +15,11 @@
     "build:static": "node scripts/build-static.js"
   },
   "dependencies": {
+    "@electric-sql/pglite": "^0.6.4",
     "compression": "^1.7.5",
     "express": "^4.21.2",
     "express-rate-limit": "^7.5.0",
-    "helmet": "^8.0.0"
+    "helmet": "^8.0.0",
+    "pg": "^8.23.1"
   }
 }

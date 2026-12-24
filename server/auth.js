@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { config } from './config.js';
-import { db } from './db.js';
+import { get } from './db.js';
 
 // Passwords: scrypt with per-user salt.
 export function hashPassword(pw) {
@@ -22,9 +22,12 @@ const sign = (data) => crypto.createHmac('sha256', config.jwtSecret).update(data
 
 export function issueToken(user) {
   const now = Math.floor(Date.now() / 1000);
-  const body = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: user.id, role: user.role, iat: now, exp: now + config.tokenTtlDays * 86400 })}`;
+  // pwd: a fingerprint of the password hash, so changing the password signs out old sessions.
+  const body = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: user.id, role: user.role, pwd: pwdStamp(user), iat: now, exp: now + config.tokenTtlDays * 86400 })}`;
   return `${body}.${sign(body)}`;
 }
+
+const pwdStamp = (u) => crypto.createHash('sha256').update(String(u.password_hash)).digest('base64url').slice(0, 12);
 
 export function readToken(token) {
   const parts = String(token || '').split('.');
@@ -43,14 +46,16 @@ export function readToken(token) {
 export const publicUser = (u) => u && { id: u.id, name: u.name, email: u.email, phone: u.phone, role: u.role };
 
 // Attaches req.user when a valid bearer token is present.
-export function authOptional(req, _res, next) {
-  const h = req.headers.authorization || '';
-  const payload = h.startsWith('Bearer ') ? readToken(h.slice(7)) : null;
-  if (payload) {
-    const u = db.prepare('SELECT * FROM users WHERE id = ?').get(payload.sub);
-    if (u) req.user = publicUser(u);
-  }
-  next();
+export async function authOptional(req, _res, next) {
+  try {
+    const h = req.headers.authorization || '';
+    const payload = h.startsWith('Bearer ') ? readToken(h.slice(7)) : null;
+    if (payload) {
+      const u = await get('SELECT * FROM users WHERE id = $1', [payload.sub]);
+      if (u && payload.pwd === pwdStamp(u)) req.user = publicUser(u);
+    }
+    next();
+  } catch (e) { next(e); }
 }
 
 export function requireUser(req, res, next) {

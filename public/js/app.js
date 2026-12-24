@@ -557,8 +557,10 @@ async function viewCheckout() {
     return;
   }
   const saved = JSON.parse(localStorage.getItem('kskt.address') || '{}');
-  const a = { name: currentUser?.name || '', email: currentUser?.email || '', phone: currentUser?.phone || '', ...saved };
-  let payment = 'online';
+  const book = currentUser ? await api.addresses().catch(() => []) : [];
+  const a = { name: currentUser?.name || '', email: currentUser?.email || '', phone: currentUser?.phone || '', ...(book[0] || saved) };
+  const onlineOff = api.paymentsMode === 'off';
+  let payment = onlineOff ? 'cod' : 'online';
 
   app.innerHTML = `
   <div class="wrap">
@@ -577,6 +579,7 @@ async function viewCheckout() {
         </div>
         <div class="panel">
           <h3><span class="num">2</span> Delivery address</h3>
+          ${book.length > 1 ? `<div class="field" style="margin-bottom:12px"><label for="f-book">Saved addresses</label><select id="f-book">${book.map((b, i) => `<option value="${i}">${esc(b.name)}, ${esc(b.line1)}, ${esc(b.city)} ${esc(b.pincode)}</option>`).join('')}</select></div>` : ''}
           <div class="form-grid">
             <div class="field full"><label for="f-name">Full name</label><input id="f-name" name="name" autocomplete="name" required value="${esc(a.name)}"></div>
             <div class="field full"><label for="f-line1">Flat, house no., building, street</label><input id="f-line1" name="line1" autocomplete="address-line1" required value="${esc(a.line1 || '')}"></div>
@@ -589,8 +592,8 @@ async function viewCheckout() {
         </div>
         <div class="panel">
           <h3><span class="num">3</span> Payment</h3>
-          <label class="pay-opt"><input type="radio" name="payment" value="online" checked><span><b>UPI, cards, net banking &amp; wallets</b><small>Secure payment via Razorpay. GPay, PhonePe, Paytm, RuPay and more.</small></span><span class="pill green">Recommended</span></label>
-          <label class="pay-opt" id="codOpt"><input type="radio" name="payment" value="cod"><span><b>Cash on delivery</b><small>Pay when your order arrives. ₹30 COD handling fee.</small></span></label>
+          <label class="pay-opt ${onlineOff ? 'disabled' : ''}"><input type="radio" name="payment" value="online" ${onlineOff ? 'disabled' : 'checked'}><span><b>UPI, cards, net banking &amp; wallets</b><small>${onlineOff ? 'Online payment is not available right now. Please use cash on delivery.' : 'Secure payment via Razorpay. GPay, PhonePe, Paytm, RuPay and more.'}</small></span>${onlineOff ? '' : '<span class="pill green">Recommended</span>'}</label>
+          <label class="pay-opt" id="codOpt"><input type="radio" name="payment" value="cod" ${onlineOff ? 'checked' : ''}><span><b>Cash on delivery</b><small>Pay when your order arrives. ₹30 COD handling fee.</small></span></label>
         </div>
       </div>
       <aside class="summary">
@@ -626,6 +629,10 @@ async function viewCheckout() {
   };
   await refresh();
   $$('input[name="payment"]', form).forEach((r) => r.addEventListener('change', () => { payment = r.value; refresh(); }));
+  $('#f-book')?.addEventListener('change', (e) => {
+    const b = book[Number(e.target.value)] || {};
+    ['name', 'line1', 'line2', 'pincode', 'city', 'state', 'phone', 'email'].forEach((k) => { const el = form.querySelector(`[name="${k}"]`); if (el && b[k] !== undefined) el.value = b[k]; });
+  });
   $('#couponBtn').onclick = () => { cart.setCoupon($('#couponInput').value); refresh(); };
   $('#f-pin').addEventListener('input', async (e) => {
     const v = e.target.value.replace(/\D/g, '');
@@ -652,9 +659,9 @@ async function viewCheckout() {
     btn.disabled = true; btn.textContent = 'Placing your order…';
     try {
       const r = await api.placeOrder({ items: cart.items, coupon: cart.coupon, payment, address, saveAddress: fd.get('saveAddress') === 'on' });
+      cart.clear(); // the order now holds the items; an unpaid order can be paid from its page
       if (!r.payment) return finishOrder(r.order);
-      if (r.payment.provider === 'razorpay') return razorpayPay(r.order, r.payment, address);
-      return demoPay(r.order);
+      return takePayment(r.order, r.payment, address);
     } catch (err) {
       alertBox.innerHTML = `<div class="alert">${esc(err.message)}${err.data?.problems ? `<br>${err.data.problems.map((x) => esc(`${x.sku}: ${x.error}`)).join('<br>')}` : ''}</div>`;
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -664,9 +671,15 @@ async function viewCheckout() {
 }
 
 function finishOrder(order) {
-  cart.clear();
   sessionStorage.setItem(`kskt.order.${order.number}`, JSON.stringify(order));
-  location.hash = `#/order/${order.number}`;
+  const target = `#/order/${order.number}`;
+  if (location.hash === target) route(); else location.hash = target;
+}
+
+// Opens the right payment screen for an order (new checkout or "Pay now" later).
+function takePayment(order, pay, address = order.address || {}) {
+  if (pay?.provider === 'razorpay') return razorpayPay(order, pay, address);
+  return demoPay(order);
 }
 
 function loadScript(src) {
@@ -674,7 +687,10 @@ function loadScript(src) {
 }
 
 async function razorpayPay(order, pay, address) {
-  await loadScript('https://checkout.razorpay.com/v1/checkout.js');
+  if (!window.Razorpay) {
+    try { await loadScript('https://checkout.razorpay.com/v1/checkout.js'); }
+    catch { toast('Could not load the payment window. Check your connection and use Pay now on the order page.'); finishOrder(order); return; }
+  }
   const rzp = new window.Razorpay({
     key: pay.keyId, amount: pay.amount, currency: 'INR', name: pay.name, description: `Order ${order.number}`, order_id: pay.razorpayOrderId,
     prefill: { name: address.name, email: address.email, contact: address.phone },
@@ -683,10 +699,11 @@ async function razorpayPay(order, pay, address) {
       try {
         const r = await api.verifyRazorpay({ orderNumber: order.number, ...resp });
         finishOrder(r.order);
-      } catch (e) { toast(e.message); }
+      } catch (e) { toast(e.message); finishOrder(order); }
     },
-    modal: { ondismiss: () => { toast('Payment cancelled. Your order is saved; you can retry from your account.'); finishOrder(order); } },
+    modal: { ondismiss: () => { toast('Payment not completed. Your order is saved: use Pay now to try again.'); finishOrder(order); } },
   });
+  rzp.on('payment.failed', (resp) => toast(resp?.error?.description || 'Payment failed. You can try again.'));
   rzp.open();
 }
 
@@ -705,7 +722,7 @@ function demoPay(order) {
   document.body.appendChild(wrap);
   $('[data-pay]', wrap).onclick = async () => {
     $('[data-pay]', wrap).textContent = 'Processing…';
-    const r = await api.confirmDemo(order.number);
+    const r = await api.confirmDemo(order.number).catch((e) => { toast(e.message); return {}; });
     wrap.remove();
     finishOrder(r.order || order);
   };
@@ -713,16 +730,30 @@ function demoPay(order) {
 }
 
 const FLOW = ['placed', 'confirmed', 'packed', 'shipped', 'delivered'];
+const when = (d, opts = { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) =>
+  new Date(/Z$|[+-]\d\d:?\d\d$/.test(String(d)) ? d : `${d}Z`).toLocaleString('en-IN', opts);
+const PAY_TEXT = { cod: 'Cash on delivery', paid: 'Paid online', pending: 'Awaiting payment', failed: 'Payment failed, not charged', expired: 'Payment not received in time', unpaid: 'Not paid' };
+const needsPayment = (o) => o.paymentMethod === 'online' && ['pending', 'failed'].includes(o.paymentStatus) && o.status === 'placed';
+const canCancel = (o) => ['placed', 'confirmed'].includes(o.status) && o.paymentStatus !== 'paid';
+
 function timeline(o) {
   const idx = FLOW.indexOf(o.status);
-  if (o.status === 'cancelled') return '<p class="alert">This order was cancelled.</p>';
-  return `<ol class="timeline">${FLOW.map((s, i) => `<li class="${i <= idx ? 'done' : ''}"><i>${i <= idx ? '✓' : ''}</i>${s[0].toUpperCase() + s.slice(1)}</li>`).join('')}</ol>`;
+  if (o.status === 'cancelled') {
+    const last = [...(o.history || [])].reverse().find((h) => h.status === 'cancelled');
+    return `<p class="alert">This order was cancelled${last ? ` on ${esc(when(last.at))}: ${esc(last.note)}` : '.'}</p>`;
+  }
+  const at = (s) => [...(o.history || [])].reverse().find((h) => h.status === s)?.at;
+  return `<ol class="timeline">${FLOW.map((s, i) => `<li class="${i <= idx ? 'done' : ''}"><i>${i <= idx ? '✓' : ''}</i>${s[0].toUpperCase() + s.slice(1)}${i <= idx && at(s) ? `<small class="muted" style="display:block;font-size:.72rem">${esc(when(at(s), { day: 'numeric', month: 'short' }))}</small>` : ''}</li>`).join('')}</ol>`;
 }
 
 function orderDetail(o) {
   const a = o.address || {};
+  const s = o.shipment;
   return `
-    <div class="panel">${timeline(o)}</div>
+    ${needsPayment(o) ? `<div class="notice" style="display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap"><span><b>Payment pending.</b> Complete it to confirm your order. Unpaid orders are released after an hour.</span><button type="button" class="btn btn-primary btn-sm" data-pay-now="${esc(o.number)}">Pay ${inr(o.totals.total)} now</button></div>` : ''}
+    <div class="panel">${timeline(o)}
+      ${s?.awb ? `<div class="ship-box" style="margin-top:14px;padding:12px 14px;border-radius:12px;background:var(--paper,#f6f1e7)">🚚 Shipped with <b>${esc(s.courier)}</b> · AWB <b>${esc(s.awb)}</b>${s.trackingUrl && /^https:\/\//.test(s.trackingUrl) ? ` · <a class="link" href="${esc(s.trackingUrl)}" target="_blank" rel="noopener noreferrer">Track with courier</a>` : ''}</div>` : ''}
+    </div>
     <div class="panel">
       <h3>Items</h3>
       ${o.items.map((l) => `<div class="line" style="grid-template-columns:56px 1fr auto"><div class="line-media" style="width:56px;height:56px">${lineMedia(l)}</div><div><div class="line-name">${esc(l.name)}</div><div class="line-meta">${esc(l.label)} × ${l.qty}</div></div><b>${inr(l.price * l.qty)}</b></div>`).join('')}
@@ -735,22 +766,47 @@ function orderDetail(o) {
       </div>
     </div>
     <div class="panel"><h3>Delivering to</h3><p style="margin:0">${esc(a.name)}<br>${esc(a.line1)}${a.line2 ? `, ${esc(a.line2)}` : ''}<br>${esc(a.city)}, ${esc(a.state)} ${esc(a.pincode)}<br>📱 ${esc(o.phone)}</p>
-      <p class="muted" style="margin:.8rem 0 0;font-size:.9rem">Payment: ${o.paymentMethod === 'cod' ? 'Cash on delivery' : o.paymentStatus === 'paid' ? 'Paid online' : 'Awaiting payment'}</p></div>`;
+      <p class="muted" style="margin:.8rem 0 0;font-size:.9rem">Payment: ${esc(o.paymentMethod === 'cod' && o.paymentStatus === 'paid' ? 'Cash on delivery (collected)' : PAY_TEXT[o.paymentStatus] || o.paymentStatus)}</p></div>
+    ${(o.history || []).length ? `<div class="panel"><h3>Order activity</h3><ul class="activity" style="list-style:none;padding:0;margin:0">${[...o.history].reverse().map((h) => `<li style="padding:6px 0;border-bottom:1px solid rgba(0,0,0,.06)"><span class="muted" style="font-size:.82rem">${esc(when(h.at))}</span><br>${esc(h.note || h.status)}</li>`).join('')}</ul></div>` : ''}
+    ${canCancel(o) ? `<p class="center"><button type="button" class="link" data-cancel-order="${esc(o.number)}">Cancel this order</button></p>` : ''}`;
 }
 
-async function viewOrder(number) {
-  const o = JSON.parse(sessionStorage.getItem(`kskt.order.${number}`) || 'null');
-  if (!o) { location.hash = '#/track'; return; }
+// Wires the Pay now / Cancel buttons inside an orderDetail() block.
+function bindOrderActions(root, o, reload) {
+  $('[data-pay-now]', root)?.addEventListener('click', async (e) => {
+    e.target.disabled = true;
+    try {
+      const r = await api.retryPayment(o.number, o.phone);
+      takePayment(r.order, r.payment, r.order.address);
+    } catch (err) { toast(err.message); reload(); }
+  });
+  $('[data-cancel-order]', root)?.addEventListener('click', async () => {
+    if (!confirm(`Cancel order ${o.number}?`)) return;
+    try { const c = await api.cancelOrder(o.number, o.phone); toast('Your order was cancelled.'); reload(c); }
+    catch (err) { toast(err.message); }
+  });
+}
+
+async function viewOrder(number, fresh = null) {
+  let o = fresh || JSON.parse(sessionStorage.getItem(`kskt.order.${number}`) || 'null');
+  if (!o) { location.hash = `#/track?order=${encodeURIComponent(number || '')}`; return; }
+  // Always show the latest state (payment may have been confirmed by the webhook meanwhile).
+  if (!fresh) o = await api.track(o.number, o.phone).catch(() => o);
+  sessionStorage.setItem(`kskt.order.${o.number}`, JSON.stringify(o));
+  const confirmed = o.paymentStatus === 'paid' || o.paymentMethod === 'cod';
+  const cancelled = o.status === 'cancelled';
   app.innerHTML = `
   <div class="wrap confirm">
     <div class="confirm-hero fade-in">
       <div class="check">${ic.check.replace(/18/g, '40')}</div>
-      <h1 style="font-size:2.4rem">Thank you, ${esc((o.address?.name || '').split(' ')[0])}!</h1>
-      <p class="muted">Your order <b>${esc(o.number)}</b> is ${o.paymentStatus === 'paid' || o.paymentMethod === 'cod' ? 'confirmed' : 'saved and awaiting payment'}. We've sent the details to ${esc(o.email)}.</p>
+      <h1 style="font-size:2.4rem">${cancelled ? 'Order cancelled' : confirmed ? `Thank you, ${esc((o.address?.name || '').split(' ')[0])}!` : 'Almost there!'}</h1>
+      <p class="muted">Order <b>${esc(o.number)}</b> ${cancelled ? 'was cancelled.' : confirmed ? 'is confirmed.' : 'is saved and waiting for payment.'}
+        ${api.emailEnabled ? `Updates go to ${esc(o.email)}.` : 'Keep this order number to track it any time.'}</p>
     </div>
-    ${orderDetail(o)}
-    <div class="center"><a class="btn btn-primary" href="#/shop">Continue shopping</a></div>
+    <div id="orderBody">${orderDetail(o)}</div>
+    <div class="center"><a class="btn btn-primary" href="#/shop">Continue shopping</a> <a class="btn btn-ghost" href="#/track?order=${encodeURIComponent(o.number)}">Track later</a></div>
   </div>`;
+  bindOrderActions($('#orderBody'), o, (c) => viewOrder(o.number, c || null));
 }
 
 async function viewTrack(prefill = {}) {
@@ -759,18 +815,22 @@ async function viewTrack(prefill = {}) {
   <div class="wrap" style="max-width:760px;padding-bottom:80px">
     <form class="panel form-grid" id="trackForm">
       <div class="field"><label for="t-order">Order number</label><input id="t-order" required placeholder="KSKT2612211234" value="${esc(prefill.order || '')}"></div>
-      <div class="field"><label for="t-phone">Mobile number</label><input id="t-phone" required inputmode="numeric" maxlength="10" value="${esc(prefill.phone || '')}"></div>
+      <div class="field"><label for="t-phone">Mobile number${currentUser ? ' (optional when logged in)' : ''}</label><input id="t-phone" ${currentUser ? '' : 'required'} inputmode="numeric" maxlength="10" value="${esc(prefill.phone || '')}"></div>
       <div class="full"><button class="btn btn-primary">Track order</button></div>
     </form>
     <div id="trackOut"></div>
   </div>`;
-  $('#trackForm').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    try {
-      const o = await api.track($('#t-order').value.trim(), $('#t-phone').value.trim());
-      $('#trackOut').innerHTML = `<h2 style="font-size:1.6rem">Order ${esc(o.number)} <span class="status ${esc(o.status)}">${esc(o.status)}</span></h2>${orderDetail(o)}`;
-    } catch (err) { $('#trackOut').innerHTML = `<div class="alert">${esc(err.message)}</div>`; }
-  });
+  const show = (o) => {
+    $('#trackOut').innerHTML = `<h2 style="font-size:1.6rem">Order ${esc(o.number)} <span class="status ${esc(o.status)}">${esc(o.status)}</span></h2>${orderDetail(o)}`;
+    bindOrderActions($('#trackOut'), o, (c) => (c ? show(c) : lookup()));
+  };
+  const lookup = async () => {
+    try { show(await api.track($('#t-order').value.trim(), $('#t-phone').value.trim())); }
+    catch (err) { $('#trackOut').innerHTML = `<div class="alert">${esc(err.message)}</div>`; }
+  };
+  $('#trackForm').addEventListener('submit', (e) => { e.preventDefault(); lookup(); });
+  // Logged-in owners can track from an email link without typing their phone.
+  if (prefill.order && (prefill.phone || currentUser)) lookup();
 }
 
 async function viewTrace(code) {
@@ -812,16 +872,38 @@ async function viewTrace(code) {
 
 async function viewAccount() {
   if (currentUser) {
-    const orders = await api.myOrders().catch(() => []);
+    const online = (await getMode()) === 'server';
+    const [orders, book] = await Promise.all([api.myOrders().catch(() => []), online ? api.addresses().catch(() => []) : []]);
     app.innerHTML = `
     <section class="page-hero"><div class="wrap"><h1>Namaste, <span class="script">${esc(currentUser.name.split(' ')[0])}</span></h1><p class="muted">${esc(currentUser.email)}</p></div></section>
     <div class="wrap" style="max-width:860px;padding-bottom:80px">
       <div class="panel">
         <h3>Your orders</h3>
         ${orders.length ? orders.map((o) => `
-          <div class="order-row"><div><b>${esc(o.number)}</b> <span class="status ${esc(o.status)}">${esc(o.status)}</span><div class="muted" style="font-size:.88rem">${new Date(o.createdAt + (o.createdAt.endsWith('Z') ? '' : 'Z')).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })} · ${o.items.reduce((s, l) => s + l.qty, 0)} items · ${inr(o.totals.total)}</div></div>
-          <button class="btn btn-ghost btn-sm" data-view="${esc(o.number)}">View</button></div>`).join('') : '<p class="muted">No orders yet. <a class="link" href="#/shop">Start shopping</a></p>'}
+          <div class="order-row"><div><b>${esc(o.number)}</b> <span class="status ${esc(o.status)}">${esc(o.status)}</span>${needsPayment(o) ? ' <span class="pill">Payment pending</span>' : ''}<div class="muted" style="font-size:.88rem">${esc(when(o.createdAt, { day: 'numeric', month: 'short', year: 'numeric' }))} · ${o.items.reduce((s, l) => s + l.qty, 0)} items · ${inr(o.totals.total)}${o.shipment?.awb ? ` · ${esc(o.shipment.courier)} ${esc(o.shipment.awb)}` : ''}</div></div>
+          <button class="btn btn-ghost btn-sm" data-view="${esc(o.number)}">${needsPayment(o) ? 'Pay / view' : 'View'}</button></div>`).join('') : '<p class="muted">No orders yet. <a class="link" href="#/shop">Start shopping</a></p>'}
       </div>
+      ${online ? `
+      <div class="panel">
+        <h3>Your details</h3>
+        <form id="profileForm" class="form-grid">
+          <div class="field"><label for="p-name">Full name</label><input id="p-name" name="name" required value="${esc(currentUser.name)}" autocomplete="name"></div>
+          <div class="field"><label for="p-phone">Mobile</label><input id="p-phone" name="phone" inputmode="numeric" maxlength="10" value="${esc(currentUser.phone || '')}" autocomplete="tel"></div>
+          <div class="full"><button class="btn btn-primary btn-sm">Save details</button></div>
+        </form>
+      </div>
+      <div class="panel">
+        <h3>Saved addresses</h3>
+        ${book.length ? book.map((b) => `<div class="order-row"><div>${esc(b.name)}<div class="muted" style="font-size:.88rem">${esc(b.line1)}${b.line2 ? `, ${esc(b.line2)}` : ''}, ${esc(b.city)}, ${esc(b.state)} ${esc(b.pincode)} · ${esc(b.phone)}</div></div><button class="btn btn-ghost btn-sm" data-del-addr="${esc(b.id)}">Remove</button></div>`).join('') : '<p class="muted">Addresses you save at checkout appear here.</p>'}
+      </div>
+      <div class="panel">
+        <h3>Change password</h3>
+        <form id="pwForm" class="form-grid">
+          <div class="field"><label for="pw-cur">Current password</label><input id="pw-cur" name="current" type="password" required autocomplete="current-password"></div>
+          <div class="field"><label for="pw-new">New password</label><input id="pw-new" name="password" type="password" required minlength="8" autocomplete="new-password"><div class="hint">At least 8 characters. You will stay logged in here; other devices are logged out.</div></div>
+          <div class="full"><button class="btn btn-primary btn-sm">Update password</button></div>
+        </form>
+      </div>` : ''}
       <div style="display:flex;gap:10px;flex-wrap:wrap">
         ${currentUser.role === 'admin' ? '<a class="btn btn-mustard" href="admin.html">Open admin dashboard</a>' : ''}
         <button class="btn btn-ghost" id="logoutBtn">Log out</button>
@@ -832,11 +914,48 @@ async function viewAccount() {
       sessionStorage.setItem(`kskt.order.${o.number}`, JSON.stringify(o));
       location.hash = `#/order/${o.number}`;
     });
+    $('#profileForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try { currentUser = (await api.updateProfile(Object.fromEntries(new FormData(e.target)))).user; toast('Details saved'); viewAccount(); }
+      catch (err) { toast(err.message); }
+    });
+    $('#pwForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try { await api.changePassword(Object.fromEntries(new FormData(e.target))); e.target.reset(); toast('Password updated'); }
+      catch (err) { toast(err.message); }
+    });
+    $$('[data-del-addr]').forEach((b) => b.onclick = async () => {
+      try { await api.deleteAddress(b.dataset.delAddr); toast('Address removed'); viewAccount(); } catch (err) { toast(err.message); }
+    });
     $('#logoutBtn').onclick = () => { logout(); currentUser = null; toast('Logged out'); viewAccount(); };
     return;
   }
   let tab = 'login';
   const draw = () => {
+    if (tab === 'forgot') {
+      app.innerHTML = `
+      <div class="wrap"><div class="auth-box panel fade-in">
+        <h2 style="font-size:1.6rem">Forgot your password?</h2>
+        <p class="muted">Enter your account email and we'll send you a link to choose a new password.</p>
+        <div id="authAlert"></div>
+        <form id="forgotForm" class="form-grid" style="grid-template-columns:1fr">
+          <div class="field"><label for="f-mail">Email</label><input id="f-mail" name="email" type="email" required autocomplete="email"></div>
+          <button class="btn btn-primary btn-block">Send reset link</button>
+        </form>
+        <p class="center" style="margin-top:1rem"><button type="button" class="link" data-tab="login">Back to log in</button></p>
+      </div></div>`;
+      $$('[data-tab]').forEach((b) => b.onclick = () => { tab = b.dataset.tab; draw(); });
+      $('#forgotForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try {
+          const r = await api.forgotPassword(String(new FormData(e.target).get('email')));
+          $('#authAlert').innerHTML = r.emailEnabled
+            ? '<div class="notice">If an account exists for that email, a reset link is on its way. It works for 30 minutes.</div>'
+            : '<div class="alert">Password reset by email is not switched on yet. Please contact us and we will help you get back in.</div>';
+        } catch (err) { $('#authAlert').innerHTML = `<div class="alert">${esc(err.message)}</div>`; }
+      });
+      return;
+    }
     app.innerHTML = `
     <div class="wrap"><div class="auth-box panel fade-in">
       <div class="tabs"><button class="${tab === 'login' ? 'active' : ''}" data-tab="login">Log in</button><button class="${tab === 'register' ? 'active' : ''}" data-tab="register">Create account</button></div>
@@ -847,6 +966,7 @@ async function viewAccount() {
         <div class="field"><label for="a-pass">Password</label><input id="a-pass" name="password" type="password" required minlength="8" autocomplete="${tab === 'login' ? 'current-password' : 'new-password'}">${tab === 'register' ? '<div class="hint">At least 8 characters</div>' : ''}</div>
         <button class="btn btn-primary btn-block">${tab === 'login' ? 'Log in' : 'Create account'}</button>
       </form>
+      ${tab === 'login' ? '<p class="center" style="font-size:.88rem;margin-top:.8rem"><button type="button" class="link" data-tab="forgot">Forgot password?</button></p>' : ''}
       <p class="muted center" style="font-size:.88rem;margin-top:1rem">Ordered as a guest? <a class="link" href="#/track">Track your order</a></p>
     </div></div>`;
     $$('[data-tab]').forEach((b) => b.onclick = () => { tab = b.dataset.tab; draw(); });
@@ -862,6 +982,27 @@ async function viewAccount() {
     });
   };
   draw();
+}
+
+async function viewReset(token) {
+  app.innerHTML = `
+  <div class="wrap"><div class="auth-box panel fade-in">
+    <h2 style="font-size:1.6rem">Choose a new password</h2>
+    <div id="authAlert"></div>
+    <form id="resetForm" class="form-grid" style="grid-template-columns:1fr">
+      <div class="field"><label for="r-pass">New password</label><input id="r-pass" name="password" type="password" required minlength="8" autocomplete="new-password"><div class="hint">At least 8 characters</div></div>
+      <button class="btn btn-primary btn-block">Save password and log in</button>
+    </form>
+  </div></div>`;
+  $('#resetForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+      const r = await api.resetPassword(token || '', String(new FormData(e.target).get('password')));
+      currentUser = r.user;
+      toast('Password changed. You are logged in.');
+      location.hash = '#/account';
+    } catch (err) { $('#authAlert').innerHTML = `<div class="alert">${esc(err.message)}</div>`; }
+  });
 }
 
 function viewStory() {
@@ -922,7 +1063,8 @@ async function route() {
       case 'p': await viewProduct(parts[1]); break;
       case 'checkout': await viewCheckout(); break;
       case 'order': await viewOrder(parts[1]); break;
-      case 'track': await viewTrack(); break;
+      case 'track': await viewTrack({ order: params.get('order') || '' }); break;
+      case 'reset': await viewReset(parts[1]); break;
       case 'trace': await viewTrace(parts[1]); break;
       case 'account': await viewAccount(); break;
       case 'story': viewStory(); break;

@@ -3,27 +3,49 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const env = process.env;
+const production = env.NODE_ENV === 'production' || Boolean(env.VERCEL_ENV);
 
-if (!process.env.JWT_SECRET && process.env.NODE_ENV === 'production') {
-  throw new Error('JWT_SECRET must be set in production');
+if (!env.JWT_SECRET && production) {
+  throw new Error('JWT_SECRET must be set in production (Vercel: Settings → Environment Variables).');
 }
+
+// Public address of the storefront, used in emails (password reset, order links).
+// Never taken from the request Host header, which a caller controls.
+const siteUrl = (env.SITE_URL
+  || (env.VERCEL_PROJECT_PRODUCTION_URL && `https://${env.VERCEL_PROJECT_PRODUCTION_URL}`)
+  || `http://localhost:${env.PORT || 3000}`).replace(/\/+$/, '');
 
 export const config = {
   root,
-  port: Number(process.env.PORT || 3000),
-  dbPath: process.env.DB_PATH || path.join(root, 'data', 'store.db'),
-  jwtSecret: process.env.JWT_SECRET || crypto.randomBytes(32).toString('hex'),
+  production,
+  port: Number(env.PORT || 3000),
+  // Postgres (Neon on Vercel). Without it the server uses PGlite, an embedded Postgres, on disk.
+  databaseUrl: env.DATABASE_URL || env.POSTGRES_URL || '',
+  pgliteDir: env.PGLITE_DIR || path.join(root, 'data', 'pg'),
+  jwtSecret: env.JWT_SECRET || crypto.randomBytes(32).toString('hex'),
   tokenTtlDays: 30,
+  // Unpaid online orders give their stock back after this long.
+  holdMinutes: Number(env.ORDER_HOLD_MINUTES || 60),
+  siteUrl,
   razorpay: {
-    keyId: process.env.RAZORPAY_KEY_ID || '',
-    keySecret: process.env.RAZORPAY_KEY_SECRET || '',
-    webhookSecret: process.env.RAZORPAY_WEBHOOK_SECRET || '',
+    keyId: env.RAZORPAY_KEY_ID || '',
+    keySecret: env.RAZORPAY_KEY_SECRET || '',
+    webhookSecret: env.RAZORPAY_WEBHOOK_SECRET || '',
   },
   admin: {
-    email: process.env.ADMIN_EMAIL || 'admin@khetsekitchentak.in',
-    password: process.env.ADMIN_PASSWORD || 'ChangeMe@123',
+    email: (env.ADMIN_EMAIL || 'admin@khetsekitchentak.in').toLowerCase(),
+    // In production the admin account is only created when ADMIN_PASSWORD is set.
+    password: env.ADMIN_PASSWORD || (production ? '' : 'ChangeMe@123'),
+  },
+  mail: {
+    resendKey: env.RESEND_API_KEY || '',
+    from: env.MAIL_FROM || '',
   },
   storeName: 'Khet se Kitchen Tak',
 };
 
 export const razorpayEnabled = () => Boolean(config.razorpay.keyId && config.razorpay.keySecret);
+// Demo payments are for trying the flow locally. They are never offered on a production deployment.
+export const demoPaymentsEnabled = () => !razorpayEnabled() && !config.production;
+export const mailEnabled = () => Boolean(config.mail.resendKey && config.mail.from);
