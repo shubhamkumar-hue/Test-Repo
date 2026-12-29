@@ -5,7 +5,7 @@ import compression from 'compression';
 import path from 'node:path';
 import { config, razorpayEnabled, demoPaymentsEnabled, mailEnabled } from './config.js';
 import { ensureSeeded } from './seed.js';
-import { dbKind } from './db.js';
+import { dbKind, dbError } from './db.js';
 import { authOptional } from './auth.js';
 import catalog from './routes/catalog.js';
 import auth from './routes/auth.js';
@@ -30,13 +30,20 @@ app.use(helmet({
 }));
 app.use(compression());
 
-// Answers at once (no database wait), so the storefront detects the API even on a cold start.
-// It also starts connecting in the background so the next request is fast.
-app.get('/api/health', (_req, res) => {
-  ensureSeeded().catch((e) => console.error('Database start failed', e));
+// Waits at most 4s for the database, so the storefront detects the API even on a slow cold start,
+// and reports why the database could not start if it failed.
+let startError = '';
+app.get('/api/health', async (_req, res) => {
+  const start = ensureSeeded().then(() => { startError = ''; }, (e) => {
+    console.error('Database start failed', e);
+    startError = String(e.message || e).replace(/postgres(ql)?:\/\/\S+/gi, '[database url]').slice(0, 200);
+  });
+  await Promise.race([start, new Promise((r) => setTimeout(r, 4000))]);
+  const problem = dbError() || startError;
   res.set('Cache-Control', 'no-store').json({
     ok: true,
-    db: dbKind() || 'starting',
+    db: problem ? 'error' : (dbKind() || 'starting'),
+    ...(problem ? { dbProblem: problem } : {}),
     payments: razorpayEnabled() ? 'razorpay' : demoPaymentsEnabled() ? 'demo' : 'off',
     email: mailEnabled(),
   });

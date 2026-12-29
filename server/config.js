@@ -10,6 +10,18 @@ if (!env.JWT_SECRET && production) {
   throw new Error('JWT_SECRET must be set in production (Vercel: Settings → Environment Variables).');
 }
 
+// Neon's Vercel integration names its variables after the prefix chosen when connecting,
+// so take the first known name, then any *_URL variable that holds a postgres:// address.
+function findDatabaseUrl() {
+  const known = ['DATABASE_URL', 'POSTGRES_URL', 'NEON_DATABASE_URL', 'POSTGRES_PRISMA_URL',
+    'DATABASE_URL_UNPOOLED', 'POSTGRES_URL_NON_POOLING'];
+  for (const k of known) if (env[k]) return env[k];
+  for (const [k, v] of Object.entries(env)) {
+    if (/_URL$/.test(k) && /^postgres(ql)?:\/\//.test(v || '')) return v;
+  }
+  return '';
+}
+
 // Public address of the storefront, used in emails (password reset, order links).
 // Never taken from the request Host header, which a caller controls.
 const siteUrl = (env.SITE_URL
@@ -21,7 +33,7 @@ export const config = {
   production,
   port: Number(env.PORT || 3000),
   // Postgres (Neon on Vercel). Without it the server uses PGlite, an embedded Postgres, on disk.
-  databaseUrl: env.DATABASE_URL || env.POSTGRES_URL || '',
+  databaseUrl: findDatabaseUrl(),
   pgliteDir: env.PGLITE_DIR || path.join(root, 'data', 'pg'),
   jwtSecret: env.JWT_SECRET || crypto.randomBytes(32).toString('hex'),
   tokenTtlDays: 30,

@@ -165,6 +165,9 @@ async function connect() {
       close: () => pool.end(),
     };
   }
+  if (process.env.VERCEL) {
+    throw new Error('No database address found. Connect Neon (Storage tab) so DATABASE_URL is set for this environment, then redeploy.');
+  }
   const { PGlite } = await import('@electric-sql/pglite');
   if (!config.pgliteDir.startsWith('memory://')) fs.mkdirSync(config.pgliteDir, { recursive: true });
   const lite = new PGlite(config.pgliteDir);
@@ -180,6 +183,7 @@ async function connect() {
 
 let driver = null;
 let connecting = null;
+let lastError = '';
 
 // Connects once and makes sure the schema exists. Safe to call from every request.
 export function ready() {
@@ -187,8 +191,14 @@ export function ready() {
     const d = await connect();
     await d.exec(SCHEMA);
     driver = d;
+    lastError = '';
     return d;
-  })().catch((e) => { connecting = null; throw e; });
+  })().catch((e) => {
+    connecting = null;
+    // Kept for /api/health, with any connection string taken out.
+    lastError = String(e.message || e).replace(/postgres(ql)?:\/\/\S+/gi, '[database url]').slice(0, 200);
+    throw e;
+  });
   return connecting;
 }
 
@@ -202,6 +212,7 @@ export const { query, all, get } = base;
 // Runs fn(c) inside a transaction; c has the same query/all/get helpers.
 export const tx = (fn) => use().tx(fn);
 export const dbKind = () => driver?.kind;
+export const dbError = () => lastError;
 export async function closeDb() {
   const d = driver;
   driver = null;

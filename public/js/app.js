@@ -1088,7 +1088,13 @@ function updateCount() {
 
 async function init() {
   $('#year').textContent = new Date().getFullYear();
-  [SEGMENTS, PRODUCTS] = await Promise.all([api.segments(), api.products()]);
+  try {
+    [SEGMENTS, PRODUCTS] = await Promise.all([api.segments(), api.products()]);
+  } catch (e) {
+    console.error(e);
+    $('#app').innerHTML = `<div class="wrap empty" style="padding:120px 0"><h2>The shop is waking up</h2><p>We could not load the products just now. Please try again in a moment.</p><button class="btn btn-primary" onclick="location.reload()">Try again</button></div>`;
+    return;
+  }
   if (auth.token) currentUser = (await api.me().catch(() => null))?.user || null;
   if (auth.token && !currentUser) logout();
   updateCount();
