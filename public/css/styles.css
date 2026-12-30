@@ -182,7 +182,7 @@ p { margin: 0 0 1em; }
 .card-actions { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
 .card-actions select { flex: 1; padding: .55rem .7rem; border-radius: 10px; border: 1px solid var(--line); background: var(--cream); font-size: .88rem; min-width: 0; }
 
-/* ---------- mom & son band ---------- */
+/* ---------- mom & kids band ---------- */
 .momson { background: linear-gradient(135deg, #E9F2E1 0%, #F8F1DC 100%); position: relative; overflow: hidden; }
 .momson .wrap { display: grid; grid-template-columns: .95fr 1.05fr; gap: 56px; align-items: center; }
 .momson h2 .script { color: var(--sprout); font-size: 1.25em; }

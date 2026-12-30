@@ -7,7 +7,7 @@ const view = $('#view');
 const inr = (n) => `₹${Number(n).toLocaleString('en-IN')}`;
 const STATUSES = ['placed', 'confirmed', 'packed', 'shipped', 'delivered', 'cancelled'];
 const SEG_COLORS = { khet: '#E3B505', makhana: '#C98B4B', cookies: '#8A5A2B', 'mom-son': '#6E9F5C' };
-const SEG_NAMES = { khet: 'Farm oils', makhana: 'Makhana', cookies: 'Cookies', 'mom-son': 'Mom & Son' };
+const SEG_NAMES = { khet: 'Farm oils', makhana: 'Makhana', cookies: 'Cookies', 'mom-son': 'Mom & Kids' };
 
 async function http(path, opts = {}) {
   const r = await fetch(`api/${path}`, {

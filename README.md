@@ -7,7 +7,7 @@ A complete direct-to-consumer store for India: storefront, backend API, payments
 1. **Khet se Kitchen Tak** – kachi ghani mustard oil, wood-pressed groundnut oil and til oil. Every bottle ships with a 20 g jute potli of the seeds from the same harvest, and a batch code customers can trace online.
 2. **Makhana** – raw phool makhana and roasted flavours.
 3. **Cookies** – millet, atta and jaggery cookies.
-4. **Mom & Son** – zero or minimal-masala makhana, no-sugar/no-maida cookies for children, and a nourish mix for moms.
+4. **Mom & Kids** – zero or minimal-masala makhana, no-sugar/no-maida cookies for children, and a nourish mix for moms.
 
 ## Tech stack
 
@@ -22,7 +22,7 @@ A complete direct-to-consumer store for India: storefront, backend API, payments
 
 ## Features
 
-- Home page with mustard-field hero, the seed-potli story, farm-to-kitchen journey, bestsellers, Mom & Son band, packaging story, newsletter.
+- Home page with mustard-field hero, the seed-potli story, farm-to-kitchen journey, bestsellers, Mom & Kids band, packaging story, newsletter.
 - Shop by segment, search, sort, product pages with size variants, nutrition, ingredients and PIN-code delivery check.
 - Cart drawer with free-shipping meter, coupons (`FIRSTHARVEST`, `KHET100`), GST-inclusive totals.
 - Checkout with Indian address form, PIN validation, online payment (Razorpay) or COD (₹30 fee, up to ₹5,000).

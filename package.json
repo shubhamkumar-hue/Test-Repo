@@ -2,7 +2,7 @@
   "name": "khet-se-kitchen-tak",
   "version": "1.0.0",
   "private": true,
-  "description": "D2C storefront and backend for Khet se Kitchen Tak: cold-pressed oils, makhana, cookies and the Mom & Son range.",
+  "description": "D2C storefront and backend for Khet se Kitchen Tak: cold-pressed oils, makhana, cookies and the Mom & Kids range.",
   "type": "module",
   "engines": {
     "node": ">=22.13"

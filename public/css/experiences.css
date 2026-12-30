@@ -210,7 +210,7 @@ button.chip { cursor: pointer; font: inherit; font-size: .92rem; }
 .pdp-main svg.closeup { width: 86%; height: auto; }
 .pdp-main.is-close svg { animation: popIn .5s cubic-bezier(.3, 1.4, .5, 1); }
 
-/* home Mom & Son tiles with photos */
+/* home Mom & Kids tiles with photos */
 .momson-art .tile img { height: 170px; width: auto; max-width: 100%; object-fit: contain; border-radius: 12px; }
 @media (max-width: 560px) { .momson-art .tile img { height: 120px; } }
 

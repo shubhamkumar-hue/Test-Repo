@@ -273,7 +273,7 @@ async function viewHome() {
   <section class="section momson">
     <div class="wrap">
       <div>
-        <div class="eyebrow">Mom &amp; Son</div>
+        <div class="eyebrow">Mom &amp; Kids</div>
         <h2>Healthy comes first, <span class="script">always</span></h2>
         <p class="muted">A range we built for our own families. Snacks for little ones with no or minimal masala, cookies without refined sugar or maida, and a nourishing mix for the moms who run the show.</p>
         <div class="promise-grid">
@@ -284,7 +284,7 @@ async function viewHome() {
           <div class="promise"><span class="ic">${ic.check}</span>A2 desi ghee and cold-pressed oils</div>
           <div class="promise"><span class="ic">${ic.check}</span>No preservatives or colours</div>
         </div>
-        <a class="btn btn-primary" href="#/shop/mom-son">Shop Mom &amp; Son ${ic.arrow}</a>
+        <a class="btn btn-primary" href="#/shop/mom-kids">Shop Mom &amp; Kids ${ic.arrow}</a>
       </div>
       <div class="momson-art">
         ${kids.map((p) => `<a class="tile" href="#/p/${esc(p.slug)}">${media(p)}<span>${esc(p.name)}</span></a>`).join('')}
@@ -355,7 +355,7 @@ async function viewShop(segment, q) {
     <div class="wrap">
       <div class="crumbs"><a href="#/">Home</a> / ${seg ? `<a href="#/shop">Shop</a> / ${esc(seg.name)}` : 'Shop'}</div>
       <h1>${title}</h1>
-      ${seg ? `<p class="muted" style="max-width:640px">${esc(seg.tagline)}</p>` : '<p class="muted">Cold-pressed oils, makhana, cookies and the Mom &amp; Son range.</p>'}
+      ${seg ? `<p class="muted" style="max-width:640px">${esc(seg.tagline)}</p>` : '<p class="muted">Cold-pressed oils, makhana, cookies and the Mom &amp; Kids range.</p>'}
     </div>
   </section>`}
   <section class="wrap" style="padding-bottom:80px" id="shopSection">
@@ -1014,7 +1014,7 @@ function viewStory() {
         <h2>Good food grows from real fields</h2>
         <p>Khet se Kitchen Tak started with a simple question: why does the mustard oil we buy in the city never smell like the one pressed in our village? The answer was everything in between. Blending, refining, months in warehouses and too many hands.</p>
         <p>So we cut out the in-between. We buy seeds straight from farmer groups we know by name, pay them fairly and on time, press the seeds slowly in wooden ghanis and send the oil straight to you. To prove it, every bottle carries a little potli of the very seeds it came from.</p>
-        <p>Then our kids came along, and we started reading snack labels the way we read oil labels. That became our makhana, our cookies and the Mom &amp; Son range: the same honesty, for the whole family.</p>
+        <p>Then our kids came along, and we started reading snack labels the way we read oil labels. That became our makhana, our cookies and the Mom &amp; Kids range: the same honesty, for the whole family.</p>
       </div>
       <img src="img/fields-to-kitchen.jpg" alt="From our fields to your kitchen: mustard seeds, pressing, pure oil and cooking" loading="lazy">
     </div>
@@ -1048,6 +1048,8 @@ async function route() {
   const hash = location.hash.replace(/^#\/?/, '');
   const [path, query] = hash.split('?');
   const parts = path.split('/').filter(Boolean).map(decodeURIComponent);
+  // The Mom & Kids range keeps its internal id 'mom-son'; its public link is #/shop/mom-kids.
+  if (parts[0] === 'shop' && parts[1] === 'mom-son') parts[1] = 'mom-kids';
   const params = new URLSearchParams(query || '');
   closeCart();
   $('#nav').classList.remove('open');
@@ -1059,7 +1061,7 @@ async function route() {
   try {
     switch (parts[0]) {
       case undefined: await viewHome(); break;
-      case 'shop': await viewShop(parts[1], params.get('q')); break;
+      case 'shop': await viewShop(parts[1] === 'mom-kids' ? 'mom-son' : parts[1], params.get('q')); break;
       case 'p': await viewProduct(parts[1]); break;
       case 'checkout': await viewCheckout(); break;
       case 'order': await viewOrder(parts[1]); break;

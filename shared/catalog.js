@@ -32,7 +32,7 @@ export const SEGMENTS = [
   },
   {
     id: 'mom-son',
-    name: 'Mom & Son',
+    name: 'Mom & Kids',
     tagline: 'Gentle snacks for little ones and the moms who feed them',
     blurb:
       'Curated for children and mothers. Makhana with no or minimal masala, cookies with no refined sugar and no maida, and nourishing mixes. Healthy first, always.',
@@ -394,7 +394,7 @@ export const PRODUCTS = [
     variants: [{ sku: 'CK-PB-200', label: '200 g', price: 209, mrp: 250, stock: 200 }],
   },
 
-  // ---------------- Mom & Son ----------------
+  // ---------------- Mom & Kids ----------------
   {
     slug: 'little-ones-ghee-makhana',
     segment: 'mom-son',
@@ -472,7 +472,7 @@ export const PRODUCTS = [
   {
     slug: 'mom-son-snack-box',
     segment: 'mom-son',
-    name: 'Mom & Son Weekly Snack Box',
+    name: 'Mom & Kids Weekly Snack Box',
     short: 'A week of healthy snacking for the two of you.',
     description: '4 × Little Ones Ghee Makhana, 1 × Little Bites cookies, 1 × Date & Nut cookies and 1 × Mom\u2019s Nourish Mix.',
     highlights: ['7 packs', 'Save 18%', 'Curated by a nutritionist'],

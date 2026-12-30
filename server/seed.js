@@ -10,8 +10,8 @@ const CATALOG_HASH = crypto.createHash('sha256')
   .digest('hex');
 
 // Brings the database up to date with shared/catalog.js without touching anything the admin
-// manages: new segments, products, variants, batches and coupons are added, and each product's
-// display data (photos, art, flavours, highlights...) is refreshed. Prices, MRP, stock and the
+// manages: new segments, products, variants, batches and coupons are added, and segment text and each
+// product's name, descriptions and display data (photos, art, flavours, highlights...) are refreshed. Prices, MRP, stock and the
 // active flag of existing items are left alone. Skipped entirely when the catalog is unchanged.
 export async function seed({ reset = false } = {}) {
   await ready();
@@ -29,13 +29,14 @@ export async function seed({ reset = false } = {}) {
     }
     for (const [i, s] of SEGMENTS.entries()) {
       await c.query(`INSERT INTO segments (id, name, tagline, blurb, color, icon, sort) VALUES ($1,$2,$3,$4,$5,$6,$7)
-        ON CONFLICT (id) DO NOTHING`, [s.id, s.name, s.tagline, s.blurb, s.color, s.icon, i]);
+        ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, tagline = EXCLUDED.tagline, blurb = EXCLUDED.blurb`, [s.id, s.name, s.tagline, s.blurb, s.color, s.icon, i]);
     }
     for (const [i, p] of PRODUCTS.entries()) {
       const { slug, segment, name, short, description, image, rating, reviews, traceCode, variants, ...rest } = p;
       const row = await c.get(`INSERT INTO products (slug, segment_id, name, short, description, data, image, rating, reviews, trace_code, sort)
         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
-        ON CONFLICT (slug) DO UPDATE SET data = EXCLUDED.data, image = EXCLUDED.image
+        ON CONFLICT (slug) DO UPDATE SET name = EXCLUDED.name, short = EXCLUDED.short, description = EXCLUDED.description,
+          data = EXCLUDED.data, image = EXCLUDED.image
         RETURNING id`, [slug, segment, name, short, description, JSON.stringify(rest), image || null, rating || 0, reviews || 0, traceCode || null, i]);
       for (const [j, v] of variants.entries()) {
         await c.query(`INSERT INTO variants (sku, product_id, label, price, mrp, stock, sort) VALUES ($1,$2,$3,$4,$5,$6,$7)
